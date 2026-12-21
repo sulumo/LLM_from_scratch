@@ -1,13 +1,13 @@
 import torch, sys
 
-from dataset import GPTDatasetV1, create_dataloader_v1
+from dataset import create_dataloader_v1
 from pathlib import Path
 
 # Add the parent directory of the current file to Python's module search path.
 # This allows us to import shared configuration files from that directory.
 sys.path.append(str(Path(__file__).resolve().parent.parent))
 
-from config import DATA_FILE, load_text
+from config import load_text
 
 
 # GPT-2 vocabulary contains 50,257 unique tokens.

@@ -2,9 +2,9 @@
 import torch
 import torch.nn as nn
 
-from GELU import GELU
-from layer_norm import LayerNorm
-from feedforward import FeedForward
+from .GELU import GELU
+from .layer_norm import LayerNorm
+from .feedforward import FeedForward
 from attention.multi_attn import MultiHeadAttention
 
 
