@@ -3,6 +3,83 @@ import tiktoken
 
 from core.GPT import GPTModel
 
+def generate(model, idx, max_new_tokens, context_size,
+             temperature=0.0, top_k=None, eos_id=None):
+
+    # Autoregressively generate one token at a time.
+    # Each iteration predicts the next token based on the preceding context.
+    for _ in range(max_new_tokens):
+
+        # Keep only the most recent context_size tokens.
+        # This ensures the input does not exceed the model's context window.
+        idx_cond = idx[:, -context_size:]
+
+        # Generate logits without tracking gradients since we are only
+        # performing inference, not training.
+        with torch.no_grad():
+            logits = model(idx_cond)
+
+        # Extract logits corresponding to the final sequence position.
+        # These represent the predicted scores for the next token.
+        logits = logits[:, -1, :]
+
+        # TOP-K SAMPLING
+        if top_k is not None:
+
+            # Identify the top_k highest-scoring token logits.
+            # The returned indices are not needed, so we use _.
+            top_logits, _ = torch.topk(logits, top_k)
+
+            # Obtain the smallest logit among the selected top_k tokens.
+            # This becomes the threshold for filtering out other tokens.
+            min_val = top_logits[:, -1]
+
+            # Replace logits below the threshold with negative infinity.
+            # After softmax, these tokens receive zero probability,
+            # ensuring that only the top_k tokens can be selected.
+            logits = torch.where(
+                logits < min_val,
+                torch.tensor(float('-inf')).to(logits.device),
+                logits
+            )
+
+        # TEMPERATURE SAMPLING
+        if temperature > 0.0:
+
+            # Scale logits by temperature before applying softmax.
+            # Lower temperatures make the probability distribution sharper,
+            # favoring higher-probability tokens.
+            # Higher temperatures produce a flatter distribution,
+            # allowing less probable tokens to be selected more often.
+            logits = logits / temperature
+
+            # Convert the filtered and temperature-scaled logits
+            # into a probability distribution.
+            probs = torch.softmax(logits, dim=-1)
+
+            # Randomly sample one token according to its probability.
+            # Unlike argmax, this allows tokens other than the most probable
+            # one to be selected.
+            idx_next = torch.multinomial(probs, num_samples=1)
+
+        else:
+            # Greedy decoding: select the token with the highest logit.
+            # This is deterministic and does not involve random sampling.
+            idx_next = torch.argmax(logits, dim=-1, keepdim=True)
+
+        # END-OF-SEQUENCE (EOS) CHECK
+        # Stop generation if the newly predicted token is the EOS token.
+        # This allows generation to finish before max_new_tokens is reached.
+        if eos_id is not None and idx_next.item() == eos_id:
+            break
+
+        # Append the newly generated token to the existing sequence.
+        # The updated sequence becomes the context for the next iteration.
+        idx = torch.cat((idx, idx_next), dim=-1)
+
+    # Return the original input sequence together with all generated tokens.
+    return idx
+
 
 def generate_text_simple(model, idx, max_new_tokens, context_size):
     # Autoregressive generation: generate one new token at a time.

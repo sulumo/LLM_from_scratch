@@ -300,3 +300,12 @@ train_losses, val_losses, tokens_seen = train_model_simple(
     start_context="Every effort moves you", # Prompt for sample text generation.
     tokenizer=tokenizer
 )
+
+# Save the trained model and optimizer states
+torch.save(
+    {
+        "model_state_dict": model.state_dict(),
+        "optimizer_state_dict": optimizer.state_dict(),
+    },
+    "gpt_model.pth"
+)
