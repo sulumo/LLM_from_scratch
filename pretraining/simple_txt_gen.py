@@ -160,25 +160,24 @@ GPT_CONFIG_124M = {
 }
 
 
-# Set the random seed to make random initialization reproducible.
-torch.manual_seed(123)
+if __name__ == "__main__":
 
-# Instantiate the GPT model using the configuration above.
-model = GPTModel(GPT_CONFIG_124M)
+    # Set the random seed to make random initialization reproducible.
+    torch.manual_seed(123)
 
-# Switch the model to evaluation mode.
-# This disables training-specific behavior, such as dropout.
-model.eval()
+    # Instantiate the GPT model using the configuration above.
+    model = GPTModel(GPT_CONFIG_124M)
 
+    # Switch the model to evaluation mode.
+    model.eval()
 
-# Generate 10 new tokens, starting from the provided text.
-token_ids = generate_text_simple(
-    model=model,
-    idx=text_to_token_ids(start_context, tokenizer),
-    max_new_tokens=10,
-    context_size=GPT_CONFIG_124M["context_length"]
-)
+    # Generate 10 new tokens.
+    token_ids = generate_text_simple(
+        model=model,
+        idx=text_to_token_ids(start_context, tokenizer),
+        max_new_tokens=10,
+        context_size=GPT_CONFIG_124M["context_length"]
+    )
 
-
-# Decode the generated token IDs back into readable text.
-print("Output text:\n", token_ids_to_text(token_ids, tokenizer))
+    # Decode and print the generated text.
+    print("Output text:\n", token_ids_to_text(token_ids, tokenizer))
