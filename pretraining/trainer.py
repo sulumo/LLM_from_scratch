@@ -207,105 +207,105 @@ def calc_loss_loader(data_loader, model, device, num_batches=None):
     # Return the average loss across all evaluated batches.
     return total_loss / num_batches
 
+if __name__ == "__main__":
+
+    # DATA PREPARATION
 
 
-# DATA PREPARATION
+    # Load the raw text corpus that will be used for pretraining.
+    text_data = load_text()
 
+    # Initialize the GPT-2 tokenizer to convert text into token IDs.
+    tokenizer = tiktoken.get_encoding("gpt2")
 
-# Load the raw text corpus that will be used for pretraining.
-text_data = load_text()
+    # Divide the original text corpus into training and validation portions.
+    # The first 90% is used for training; the remaining 10% is used for validation.
+    train_ratio = 0.90
+    split_idx = int(train_ratio * len(text_data))
 
-# Initialize the GPT-2 tokenizer to convert text into token IDs.
-tokenizer = tiktoken.get_encoding("gpt2")
-
-# Divide the original text corpus into training and validation portions.
-# The first 90% is used for training; the remaining 10% is used for validation.
-train_ratio = 0.90
-split_idx = int(train_ratio * len(text_data))
-
-train_data = text_data[:split_idx]
-val_data = text_data[split_idx:]
-
-
-
-# CONFIGURATIONS
-
-
-# Automatically select an NVIDIA GPU if CUDA is available;
-# otherwise, use the CPU.
-device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-
-
-# Create the training DataLoader.
-train_loader = create_dataloader_v1(
-    train_data,
-    batch_size=2,                              # Two sequences per batch.
-    max_length=GPT_CONFIG_124M["context_length"], # Maximum tokens per sequence.
-    stride=GPT_CONFIG_124M["context_length"],     # No overlap between consecutive windows.
-    drop_last=True,                            # Discard an incomplete final batch.
-    shuffle=True,                              # Randomize training sample order.
-    num_workers=0                              # Load data in the main process.
-)
-
-# Create the validation DataLoader.
-val_loader = create_dataloader_v1(
-    val_data,
-    batch_size=2,
-    max_length=GPT_CONFIG_124M["context_length"],
-    stride=GPT_CONFIG_124M["context_length"],
-    drop_last=False,                           # Keep an incomplete final batch.
-    shuffle=False,                             # Preserve validation sample order.
-    num_workers=0
-)
+    train_data = text_data[:split_idx]
+    val_data = text_data[split_idx:]
 
 
 
-# MODEL AND OPTIMIZER CONFIGURATION
+    # CONFIGURATIONS
 
 
-# Set the random seed to make random initialization reproducible.
-torch.manual_seed(123)
-
-# Initialize GPT-2 architecture with randomly initialized parameters.
-model = GPTModel(GPT_CONFIG_124M)
-
-# Move the model's parameters and buffers to the selected device.
-model.to(device)
-
-# Initialize AdamW optimizer.
-# It uses adaptive gradient updates and decoupled weight decay.
-optimizer = torch.optim.AdamW(
-    model.parameters(),
-    lr=0.0004,       # Learning rate: controls the scale of parameter updates.
-    weight_decay=0.1 # Regularization: discourages excessively large weights.
-)
-
-# Number of complete passes through the training dataset.
-num_epochs = 10
+    # Automatically select an NVIDIA GPU if CUDA is available;
+    # otherwise, use the CPU.
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
 
-# RUNNING THE TRAINING PIPELINE
+    # Create the training DataLoader.
+    train_loader = create_dataloader_v1(
+        train_data,
+        batch_size=2,                              # Two sequences per batch.
+        max_length=GPT_CONFIG_124M["context_length"], # Maximum tokens per sequence.
+        stride=GPT_CONFIG_124M["context_length"],     # No overlap between consecutive windows.
+        drop_last=True,                            # Discard an incomplete final batch.
+        shuffle=True,                              # Randomize training sample order.
+        num_workers=0                              # Load data in the main process.
+    )
+
+    # Create the validation DataLoader.
+    val_loader = create_dataloader_v1(
+        val_data,
+        batch_size=2,
+        max_length=GPT_CONFIG_124M["context_length"],
+        stride=GPT_CONFIG_124M["context_length"],
+        drop_last=False,                           # Keep an incomplete final batch.
+        shuffle=False,                             # Preserve validation sample order.
+        num_workers=0
+    )
 
 
-# Start pretraining and collect the training metrics.
-train_losses, val_losses, tokens_seen = train_model_simple(
-    model,
-    train_loader,
-    val_loader,
-    optimizer,
-    device,
-    num_epochs=num_epochs,
-    eval_freq=5,                        # Evaluate every 5 training steps.
-    eval_iter=5,                         # Use 5 batches for each evaluation.
-    start_context="Every effort moves you", # Prompt for sample text generation.
-    tokenizer=tokenizer
-)
 
-# Save the trained model and optimizer states
-torch.save(
-    {
-        "model_state_dict": model.state_dict(),
-        "optimizer_state_dict": optimizer.state_dict(),
-    },
-    "gpt_model.pth"
-)
+    # MODEL AND OPTIMIZER CONFIGURATION
+
+
+    # Set the random seed to make random initialization reproducible.
+    torch.manual_seed(123)
+
+    # Initialize GPT-2 architecture with randomly initialized parameters.
+    model = GPTModel(GPT_CONFIG_124M)
+
+    # Move the model's parameters and buffers to the selected device.
+    model.to(device)
+
+    # Initialize AdamW optimizer.
+    # It uses adaptive gradient updates and decoupled weight decay.
+    optimizer = torch.optim.AdamW(
+        model.parameters(),
+        lr=0.0004,       # Learning rate: controls the scale of parameter updates.
+        weight_decay=0.1 # Regularization: discourages excessively large weights.
+    )
+
+    # Number of complete passes through the training dataset.
+    num_epochs = 10
+
+
+    # RUNNING THE TRAINING PIPELINE
+
+
+    # Start pretraining and collect the training metrics.
+    train_losses, val_losses, tokens_seen = train_model_simple(
+        model,
+        train_loader,
+        val_loader,
+        optimizer,
+        device,
+        num_epochs=num_epochs,
+        eval_freq=5,                        # Evaluate every 5 training steps.
+        eval_iter=5,                         # Use 5 batches for each evaluation.
+        start_context="Every effort moves you", # Prompt for sample text generation.
+        tokenizer=tokenizer
+    )
+
+    # Save the trained model and optimizer states
+    torch.save(
+        {
+            "model_state_dict": model.state_dict(),
+            "optimizer_state_dict": optimizer.state_dict(),
+        },
+        "gpt_model.pth"
+    )
